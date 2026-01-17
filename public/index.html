@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مساعد الأعمال الذكي - AI Agent</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --bg-color: #f3f4f6;
+            --user-msg-bg: #dbeafe;
+            --bot-msg-bg: #ffffff;
+            --header-color: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Tajawal', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* حاوية الدردشة */
+        #chat-container {
+            width: 100%;
+            max-width: 450px;
+            height: 85vh;
+            background: #fff;
+            display: flex;
+            flex-direction: column;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            overflow: hidden;
+            margin: 15px;
+        }
+
+        /* الرأس (Header) */
+        header {
+            background: var(--primary-color);
+            color: var(--header-color);
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        header h3 { font-size: 1.2rem; margin-bottom: 5px; }
+        header span { font-size: 0.8rem; opacity: 0.8; }
+
+        /* منطقة الرسائل */
+        #messages-window {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 15px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            position: relative;
+            word-wrap: break-word;
+        }
+
+        /* رسالة المستخدم */
+        .user-message {
+            align-self: flex-start;
+            background-color: var(--user-msg-bg);
+            color: #1e40af;
+            border-bottom-right-radius: 2px;
+        }
+
+        /* رسالة البوت */
+        .bot-message {
+            align-self: flex-end;
+            background-color: var(--bot-msg-bg);
+            border: 1px solid #e2e8f0;
+            color: #334155;
+            border-bottom-left-radius: 2px;
+        }
+
+        /* مؤشر الكتابة */
+        #typing-indicator {
+            padding: 0 20px 10px;
+            font-size: 0.8rem;
+            color: #64748b;
+            display: none;
+            font-style: italic;
+        }
+
+        /* منطقة الإدخال */
+        .input-area {
+            padding: 20px;
+            background: #fff;
+            border-top: 1px solid #f1f5f9;
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            flex: 1;
+            padding: 12px 18px;
+            border: 1px solid #e2e8f0;
+            border-radius: 25px;
+            outline: none;
+            transition: border 0.3s;
+        }
+
+        input:focus { border-color: var(--primary-color); }
+
+        button {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.2s;
+        }
+
+        button:hover { transform: scale(1.1); }
+
+        /* تخصيص السكرول بار */
+        #messages-window::-webkit-scrollbar { width: 6px; }
+        #messages-window::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="chat-container">
+    <header>
+        <h3>المساعد الذكي لخدمة العملاء 🤖</h3>
+        <span>متصل الآن | مدعوم بالذكاء الاصطناعي</span>
+    </header>
+
+    <div id="messages-window">
+        <div class="message bot-message">مرحباً بك! كيف يمكنني مساعدتك اليوم؟</div>
+    </div>
+
+    <div id="typing-indicator">المساعد يكتب الآن...</div>
+
+    <form class="input-area" id="chat-form">
+        <input type="text" id="user-input" placeholder="اكتب سؤالك هنا..." autocomplete="off" required>
+        <button type="submit">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+        </button>
+    </form>
+</div>
+
+<script>
+    const chatForm = document.getElementById('chat-form');
+    const messagesWindow = document.getElementById('messages-window');
+    const userInput = document.getElementById('user-input');
+    const typingIndicator = document.getElementById('typing-indicator');
+
+    // 1. إدارة الهوية الفريدة (Session ID)
+    // نبحث عن ID مخزن سابقاً، إذا لم نجد ننشئ واحداً جديداً ونحفظه في المتصفح
+    let sessionId = localStorage.getItem('chat_session_id');
+    if (!sessionId) {
+        sessionId = 'session_' + Math.random().toString(36).substr(2, 9);
+        localStorage.setItem('chat_session_id', sessionId);
+    }
+
+    // وظيفة إضافة الرسائل للواجهة
+    function addMessage(text, isUser) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `message ${isUser ? 'user-message' : 'bot-message'}`;
+        msgDiv.innerText = text;
+        messagesWindow.appendChild(msgDiv);
+        
+        // التمرير لأسفل تلقائياً
+        messagesWindow.scrollTop = messagesWindow.scrollHeight;
+    }
+
+    // معالجة إرسال النموذج
+    chatForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const message = userInput.value.trim();
+        if (!message) return;
+
+        // إضافة رسالة المستخدم للواجهة
+        addMessage(message, true);
+        userInput.value = '';
+
+        // إظهار مؤشر الكتابة
+        typingIndicator.style.display = 'block';
+
+        try {
+            // إرسال الطلب للسيرفر مع الرسالة والـ SessionId
+            const response = await fetch('/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    message: message,
+                    sessionId: sessionId 
+                })
+            });
+
+            const data = await response.json();
+            
+            // إخفاء مؤشر الكتابة وإضافة رد البوت
+            typingIndicator.style.display = 'none';
+            if (data.reply) {
+                addMessage(data.reply, false);
+            } else {
+                addMessage("عذراً، لم أتمكن من معالجة طلبك.", false);
+            }
+
+        } catch (error) {
+            typingIndicator.style.display = 'none';
+            addMessage("فشل الاتصال بالسيرفر. يرجى التحقق من تشغيل node server.js", false);
+        }
+    });
+</script>
+
+</body>
+</html>
